@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  member
+}
+
+enum SubmissionStatus {
+  in_progress
+  completed
+}
+
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users              User[]
+  formSubmissions    FormSubmission[]
+  interventionOptions InterventionOption[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         UserRole @default(member)
+  tenantId     String   @map("tenant_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  formSubmissions FormSubmission[]
+
+  @@index([tenantId])
+  @@map("users")
+}
+
+model InterventionOption {
+  id        String   @id @default(uuid()) @db.Uuid
+  label     String
+  value     String
+  tenantId  String?  @map("tenant_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  tenant          Tenant?          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  formSubmissions FormSubmission[]
+
+  @@index([tenantId])
+  @@map("intervention_options")
+}
+
+model FormSubmission {
+  id                   String           @id @default(uuid()) @db.Uuid
+  referenceId          String           @map("reference_id") @db.VarChar(6)
+  nombre               String
+  apellidos            String
+  lugar                String
+  status               SubmissionStatus @default(in_progress)
+  interventionOptionId String?          @map("intervention_option_id") @db.Uuid
+  userId               String           @map("user_id") @db.Uuid
+  tenantId             String           @map("tenant_id") @db.Uuid
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant             Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  interventionOption InterventionOption? @relation(fields: [interventionOptionId], references: [id])
+
+  @@unique([tenantId, referenceId])
+  @@index([tenantId, createdAt])
+  @@map("form_submissions")
+}
